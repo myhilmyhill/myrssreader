@@ -1,0 +1,99 @@
+@page
+@model myrssreader.Pages.ArticlesModel
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RSS記事一覧</title>
+</head>
+<body>
+    <h1>RSS記事一覧</h1>
+
+    <div>
+        <h2>フィルター条件</h2>
+        <ul>
+            @if (!string.IsNullOrEmpty(Model.Options.Keyword))
+            {
+                <li>キーワード: @Model.Options.Keyword</li>
+            }
+            @if (Model.Options.Limit.HasValue)
+            {
+                <li>制限数: @Model.Options.Limit.Value</li>
+            }
+            @if (Model.Options.From.HasValue)
+            {
+                <li>開始日: @Model.Options.From.Value.ToString("yyyy-MM-dd")</li>
+            }
+            @if (Model.Options.To.HasValue)
+            {
+                <li>終了日: @Model.Options.To.Value.ToString("yyyy-MM-dd")</li>
+            }
+        </ul>
+    </div>
+
+    @if (Model.Errors.Count > 0)
+    {
+        <div>
+            <h2>エラー</h2>
+            <ul>
+                @foreach (var error in Model.Errors)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div>
+        <h2>記事一覧</h2>
+
+        @if (Model.Articles.Count == 0)
+        {
+            <p>記事がありません。</p>
+        }
+        else
+        {
+            @foreach (var article in Model.Articles)
+            {
+                <article>
+                    <h3><a href="@article.Link" target="_blank">@article.Title</a></h3>
+                    <dl>
+                        <dt>公開日</dt>
+                        <dd>@article.PublishedDate.ToString("yyyy-MM-dd HH:mm:ss")</dd>
+
+                        @if (!string.IsNullOrEmpty(article.Author))
+                        {
+                            <dt>著者</dt>
+                            <dd>@article.Author</dd>
+                        }
+
+                        @if (!string.IsNullOrEmpty(article.FeedUrl))
+                        {
+                            <dt>フィードURL</dt>
+                            <dd>@article.FeedUrl</dd>
+                        }
+
+                        @if (!string.IsNullOrEmpty(article.Description))
+                        {
+                            <dt>説明</dt>
+                            <dd>@article.Description</dd>
+                        }
+                    </dl>
+                    <hr>
+                </article>
+            }
+        }
+    </div>
+
+    <div>
+        <h2>サマリー</h2>
+        <ul>
+            <li>取得成功フィード: @Model.FetchedFeeds</li>
+            <li>取得失敗フィード: @Model.FailedFeeds</li>
+            <li>記事総数: @Model.Articles.Count</li>
+        </ul>
+    </div>
+</body>
+</html>
