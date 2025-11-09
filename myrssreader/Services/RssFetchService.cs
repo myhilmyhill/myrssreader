@@ -26,6 +26,7 @@ public class RssFetchService
     public async Task<List<Article>> FetchFeedAsync(string url)
     {
         var articles = new List<Article>();
+        string? feedTitle = null;
         try
         {
             using var response = await _httpClient.GetAsync(url);
@@ -40,19 +41,24 @@ public class RssFetchService
                 using var stringReader = new StringReader(normalizedContent);
                 using var reader = XmlReader.Create(stringReader, new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore });
                 var feed = SyndicationFeed.Load(reader);
-                if (feed != null && feed.Items.Any())
+                if (feed != null)
                 {
-                    foreach (var item in feed.Items)
+                    feedTitle = feed.Title?.Text;
+                    if (feed.Items.Any())
                     {
-                        articles.Add(new Article
+                        foreach (var item in feed.Items)
                         {
-                            FeedUrl = url,
-                            Title = item.Title?.Text,
-                            Description = item.Summary?.Text,
-                            Link = item.Links.Count > 0 ? item.Links[0].Uri.ToString() : null,
-                            PublishedDate = item.PublishDate.UtcDateTime,
-                            Author = item.Authors.Count > 0 ? item.Authors[0].Name : null
-                        });
+                            articles.Add(new Article
+                            {
+                                FeedUrl = url,
+                                FeedTitle = feedTitle,
+                                Title = item.Title?.Text,
+                                Description = item.Summary?.Text,
+                                Link = item.Links.Count > 0 ? item.Links[0].Uri.ToString() : null,
+                                PublishedDate = item.PublishDate.UtcDateTime,
+                                Author = item.Authors.Count > 0 ? item.Authors[0].Name : null
+                            });
+                        }
                     }
                 }
             }
@@ -109,6 +115,14 @@ public class RssFetchService
                     XNamespace dc = "http://purl.org/dc/elements/1.1/";
                     XNamespace rss10 = "http://purl.org/rss/1.0/";
                     
+                    // Get feed title from channel or rdf:channel
+                    var channelTitle = xdoc.Descendants().FirstOrDefault(e => e.Name.LocalName == "channel")
+                        ?.Elements().FirstOrDefault(e => e.Name.LocalName == "title")?.Value;
+                    if (!string.IsNullOrEmpty(channelTitle))
+                    {
+                        feedTitle = channelTitle;
+                    }
+                    
                     // Try to find items with or without namespace
                     var items = xdoc.Descendants().Where(e => e.Name.LocalName == "item").ToList();
                     
@@ -131,6 +145,7 @@ public class RssFetchService
                         articles.Add(new Article
                         {
                             FeedUrl = url,
+                            FeedTitle = feedTitle,
                             Title = title,
                             Description = desc,
                             Link = linkElem,

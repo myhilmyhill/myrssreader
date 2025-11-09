@@ -5,6 +5,7 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
+    <meta name="color-scheme" content="light dark">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RSS記事一覧</title>
 </head>
@@ -60,28 +61,21 @@
                 <article>
                     <h3><a href="@article.Link" target="_blank">@article.Title</a></h3>
                     <dl>
-                        <dt>公開日</dt>
-                        <dd>@article.PublishedDate.ToString("yyyy-MM-dd HH:mm:ss")</dd>
-
-                        @if (!string.IsNullOrEmpty(article.Author))
-                        {
-                            <dt>著者</dt>
-                            <dd>@article.Author</dd>
-                        }
-
-                        @if (!string.IsNullOrEmpty(article.FeedUrl))
-                        {
-                            <dt>フィードURL</dt>
-                            <dd>@article.FeedUrl</dd>
-                        }
-
                         @if (!string.IsNullOrEmpty(article.Description))
                         {
                             <dt>説明</dt>
-                            <dd>@article.Description</dd>
+                            <dd>@article.Description.Trim()</dd>
+                        }
+
+                        <dt>公開日</dt>
+                        <dd>@article.PublishedDate.ToString("yyyy-MM-dd HH:mm:ss")</dd>
+
+                        @if (!string.IsNullOrEmpty(article.FeedTitle))
+                        {
+                            <dt>フィードタイトル</dt>
+                            <dd>@article.FeedTitle</dd>
                         }
                     </dl>
-                    <hr>
                 </article>
             }
         }
