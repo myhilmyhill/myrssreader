@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.ServiceModel.Syndication;
 using System.Threading.Tasks;
 using System.IO;
 using System.Xml;
 using System.Xml.Linq;
+using Microsoft.Extensions.Logging;
 using myrssreader.Models;
 
 namespace myrssreader.Services;
@@ -13,9 +15,12 @@ namespace myrssreader.Services;
 public class RssFetchService
 {
     private readonly HttpClient _httpClient;
-    public RssFetchService(HttpClient httpClient)
+    private readonly ILogger<RssFetchService> _logger;
+    
+    public RssFetchService(HttpClient httpClient, ILogger<RssFetchService> logger)
     {
         _httpClient = httpClient;
+        _logger = logger;
     }
 
     public async Task<List<Article>> FetchFeedAsync(string url)
@@ -28,40 +33,56 @@ public class RssFetchService
             var contentString = await response.Content.ReadAsStringAsync();
             // Some feeds or tests may include escaped quotes; normalize to valid XML.
             var normalizedContent = contentString?.Replace("\\\"", "\"");
-            using var stringReader = new StringReader(normalizedContent);
-            using var reader = XmlReader.Create(stringReader);
-            var feed = SyndicationFeed.Load(reader);
-            if (feed != null)
+            
+            // Try SyndicationFeed.Load first
+            try
             {
-                foreach (var item in feed.Items)
+                using var stringReader = new StringReader(normalizedContent);
+                using var reader = XmlReader.Create(stringReader, new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore });
+                var feed = SyndicationFeed.Load(reader);
+                if (feed != null && feed.Items.Any())
                 {
-                    articles.Add(new Article
+                    foreach (var item in feed.Items)
                     {
-                        FeedUrl = url,
-                        Title = item.Title?.Text,
-                        Description = item.Summary?.Text,
-                        Link = item.Links.Count > 0 ? item.Links[0].Uri.ToString() : null,
-                        PublishedDate = item.PublishDate.UtcDateTime,
-                        Author = item.Authors.Count > 0 ? item.Authors[0].Name : null
-                    });
+                        articles.Add(new Article
+                        {
+                            FeedUrl = url,
+                            Title = item.Title?.Text,
+                            Description = item.Summary?.Text,
+                            Link = item.Links.Count > 0 ? item.Links[0].Uri.ToString() : null,
+                            PublishedDate = item.PublishDate.UtcDateTime,
+                            Author = item.Authors.Count > 0 ? item.Authors[0].Name : null
+                        });
+                    }
                 }
-
-                // Post-process to fill missing Author from raw XML <author> if Syndication omitted it
+            }
+            catch (Exception ex)
+            {
+                // SyndicationFeed failed, will try fallback parser
+                _logger.LogWarning(ex, "SyndicationFeed.Load failed for {Url}", url);
+            }
+            
+            if (articles.Count > 0)
+            {
+                // Post-process to fill missing Author from raw XML <author> or dc:creator if Syndication omitted it
                 try
                 {
                     var xdocForAuthors = XDocument.Parse(normalizedContent);
-                    var rawItems = xdocForAuthors.Descendants("item");
+                    XNamespace dc = "http://purl.org/dc/elements/1.1/";
+                    
                     foreach (var art in articles)
                     {
                         if (string.IsNullOrEmpty(art.Author))
                         {
-                            foreach (var raw in rawItems)
+                            // Try to find matching item in XML
+                            var allItems = xdocForAuthors.Descendants("item").ToList();
+                            foreach (var raw in allItems)
                             {
                                 var title = raw.Element("title")?.Value;
                                 if (!string.IsNullOrEmpty(title) && title == art.Title)
                                 {
                                     var authorVal = raw.Element("author")?.Value
-                                        ?? raw.Element("dc:creator")?.Value;
+                                        ?? raw.Element(dc + "creator")?.Value;
                                     if (!string.IsNullOrEmpty(authorVal))
                                     {
                                         art.Author = authorVal;
@@ -76,24 +97,37 @@ public class RssFetchService
                 {
                     // ignore author enrichment errors
                 }
+                return articles;
             }
 
-            // If SyndicationFeed yielded no items or failed, try a lenient fallback parser
+            // If SyndicationFeed yielded no items or failed, try a lenient fallback parser for RSS 2.0 and RDF
             if (articles.Count == 0)
             {
                 try
                 {
                     var xdoc = XDocument.Parse(normalizedContent);
-                    foreach (var item in xdoc.Descendants("item"))
+                    XNamespace dc = "http://purl.org/dc/elements/1.1/";
+                    XNamespace rss10 = "http://purl.org/rss/1.0/";
+                    
+                    // Try to find items with or without namespace
+                    var items = xdoc.Descendants().Where(e => e.Name.LocalName == "item").ToList();
+                    
+                    _logger.LogInformation("Found {Count} items in feed {Url}", items.Count, url);
+                    
+                    foreach (var item in items)
                     {
-                        var title = item.Element("title")?.Value;
-                        var desc = item.Element("description")?.Value;
-                        var linkElem = item.Element("link")?.Value;
-                        var pub = item.Element("pubDate")?.Value;
-                        var author = item.Element("author")?.Value;
+                        var title = item.Elements().FirstOrDefault(e => e.Name.LocalName == "title")?.Value;
+                        var desc = item.Elements().FirstOrDefault(e => e.Name.LocalName == "description")?.Value;
+                        var linkElem = item.Elements().FirstOrDefault(e => e.Name.LocalName == "link")?.Value;
+                        var pub = item.Elements().FirstOrDefault(e => e.Name.LocalName == "pubDate")?.Value 
+                                  ?? item.Elements().FirstOrDefault(e => e.Name.LocalName == "date")?.Value;
+                        var author = item.Elements().FirstOrDefault(e => e.Name.LocalName == "author")?.Value 
+                                     ?? item.Elements().FirstOrDefault(e => e.Name.LocalName == "creator")?.Value;
+                        
                         DateTime published = DateTime.MinValue;
                         if (!string.IsNullOrEmpty(pub) && DateTime.TryParse(pub, out var dt))
                             published = dt.ToUniversalTime();
+                        
                         articles.Add(new Article
                         {
                             FeedUrl = url,
@@ -104,16 +138,20 @@ public class RssFetchService
                             Author = author
                         });
                     }
+                    
+                    _logger.LogInformation("Successfully parsed {Count} articles from {Url}", articles.Count, url);
                 }
-                catch
+                catch (Exception ex)
                 {
                     // ignore fallback parse errors
+                    _logger.LogWarning(ex, "Fallback parser failed for {Url}", url);
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
             // エラー時は空リスト返却（エラーハンドリングはAPI側で）
+            _logger.LogError(ex, "Failed to fetch feed from {Url}", url);
         }
         return articles;
     }

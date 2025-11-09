@@ -1,0 +1,13 @@
+services:
+  myrssreader:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080
+      # RSS feed URLs (example configuration)
+      - FEED_URLS=https://akiba-pc.watch.impress.co.jp/data/rss/1.0/ah/feed.rdf,https://www.watch.impress.co.jp/data/rss/1.0/ipw/feed.rdf
+    restart: unless-stopped
