@@ -8,9 +8,6 @@
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-<button id="loginButton">Googleでログイン</button>
-<p id="errorMessage"></p>
-
 <script>
     window.addEventListener('DOMContentLoaded', async () => {
         const authToken = document.cookie.split('; ').find(row => row.startsWith('AuthToken='));
@@ -34,12 +31,10 @@
             google.accounts.id.initialize({
                 client_id: data.googleClientId,
                 callback: handleCredentialResponse,
-                auto_select: false
+                auto_select: true
             });
             
-            document.getElementById('loginButton').onclick = () => {
-                google.accounts.id.prompt();
-            };
+            google.accounts.id.prompt();
         }
     }
 
