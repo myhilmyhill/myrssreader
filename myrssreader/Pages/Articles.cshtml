@@ -13,6 +13,10 @@
 <h1>myrssreader</h1>
 
 <ul>
+    @if (!string.IsNullOrEmpty(Model.Options.FeedUrl))
+    {
+        <li>フィードURL: @Model.Options.FeedUrl <a href="/Articles">(全フィード表示)</a></li>
+    }
     @if (!string.IsNullOrEmpty(Model.Options.Keyword))
     {
         <li>キーワード: @Model.Options.Keyword</li>
@@ -64,7 +68,9 @@ else
                 @if (!string.IsNullOrEmpty(article.FeedTitle))
                 {
                     <dt>フィードタイトル</dt>
-                    <dd>@article.FeedTitle</dd>
+                    <dd>
+                        <a href="/Articles?feedUrl=@Uri.EscapeDataString(article.FeedUrl)">@article.FeedTitle</a>
+                    </dd>
                 }
             </dl>
         </article>

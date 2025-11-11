@@ -26,7 +26,7 @@ public class ArticlesModel : PageModel
         _articleService = articleService;
     }
 
-    public async Task OnGetAsync(string? keyword, int? limit, DateTime? from, DateTime? to)
+    public async Task OnGetAsync(string? keyword, int? limit, DateTime? from, DateTime? to, string? feedUrl)
     {
         Options = new FilterOptions
         {
@@ -34,7 +34,7 @@ public class ArticlesModel : PageModel
             Limit = limit,
             From = from,
             To = to,
-            FeedUrl = null
+            FeedUrl = feedUrl
         };
 
         var result = await _articleService.GetArticlesAsync(Options);
