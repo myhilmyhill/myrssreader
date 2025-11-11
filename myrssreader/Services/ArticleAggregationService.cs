@@ -27,8 +27,9 @@ public class ArticleAggregationService
             list = list.FindAll(a => (!string.IsNullOrEmpty(a.Title) && a.Title.Contains(kw, StringComparison.OrdinalIgnoreCase))
                 || (!string.IsNullOrEmpty(a.Description) && a.Description.Contains(kw, StringComparison.OrdinalIgnoreCase)));
         }
-        if (options.From.HasValue)
-            list = list.FindAll(a => a.PublishedDate >= options.From.Value);
+        var fromDate = options.From ?? DateTime.UtcNow.AddMonths(-1);
+        list = list.FindAll(a => a.PublishedDate >= fromDate);
+        
         if (options.To.HasValue)
             list = list.FindAll(a => a.PublishedDate <= options.To.Value);
         if (!string.IsNullOrWhiteSpace(options.FeedUrl))
