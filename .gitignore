@@ -6,6 +6,11 @@
 # dotenv files
 .env
 
+# App settings with sensitive data
+appsettings.json
+appsettings.Development.json
+appsettings.Production.json
+
 # User-specific files
 *.rsuser
 *.suo

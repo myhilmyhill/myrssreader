@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using myrssreader.Models;
 using myrssreader.Services;
 
 namespace myrssreader.Pages;
 
+[Authorize]
 public class ArticlesModel : PageModel
 {
     private readonly ConfigService _config;

@@ -53,7 +53,8 @@ public static class ArticleEndpoints
                 errors = errors.Count > 0 ? errors : null
             };
             await context.Response.WriteAsJsonAsync(result);
-        });
+        })
+        .RequireAuthorization();
 
         endpoints.MapGet("/api/articles/feed", async (HttpContext context, RssFetchService fetcher, ArticleAggregationService aggregator, IArticleCache cache) =>
         {
@@ -86,6 +87,7 @@ public static class ArticleEndpoints
                 errors
             };
             await context.Response.WriteAsJsonAsync(result);
-        });
+        })
+        .RequireAuthorization();
     }
 }

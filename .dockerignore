@@ -1,0 +1,27 @@
+# Build outputs
+**/bin/
+**/obj/
+
+# Visual Studio / Rider
+**/.vs/
+**/.vscode/
+**/.idea/
+*.user
+*.suo
+
+# NuGet
+*.nupkg
+*.snupkg
+
+# Test results
+**/TestResults/
+
+# Docker
+**/.dockerignore
+**/docker-compose*
+**/Dockerfile*
+
+# Git
+**/.git/
+**/.gitignore
+**/.gitattributes

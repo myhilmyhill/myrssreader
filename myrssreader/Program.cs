@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
 using myrssreader.Endpoints;
 using myrssreader.Models;
 using myrssreader.Services;
@@ -14,10 +16,59 @@ builder.Services.AddHttpClient<RssFetchService>()
         client.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
         client.Timeout = TimeSpan.FromSeconds(30);
     });
-builder.Services.AddRazorPages();
+
+// Google OAuth Bearer認証を追加
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.Authority = "https://accounts.google.com";
+        options.Audience = builder.Configuration["Authentication:Google:ClientId"];
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuers = new[] { "https://accounts.google.com", "accounts.google.com" },
+            ValidateAudience = true,
+            ValidateLifetime = true
+        };
+        
+        // クッキーからトークンを取得
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                // Authorizationヘッダーがない場合、クッキーから取得
+                if (string.IsNullOrEmpty(context.Token))
+                {
+                    context.Token = context.Request.Cookies["AuthToken"];
+                }
+                return Task.CompletedTask;
+            },
+            OnChallenge = context =>
+            {
+                // 認証が必要な場合、ルートパスにリダイレクト
+                context.HandleResponse();
+                if (!context.Response.HasStarted)
+                {
+                    context.Response.Redirect("/");
+                }
+                return Task.CompletedTask;
+            }
+        };
+    });
+
+builder.Services.AddAuthorization();
+builder.Services.AddRazorPages()
+    .AddRazorPagesOptions(options =>
+    {
+        options.Conventions.AuthorizePage("/Articles");
+    });
 
 var app = builder.Build();
+app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapAuthEndpoints();
 app.MapArticleEndpoints();
 app.MapRazorPages();
 app.Run();
