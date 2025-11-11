@@ -12,43 +12,22 @@ namespace myrssreader.Pages;
 [Authorize]
 public class ArticlesModel : PageModel
 {
-    private readonly ConfigService _config;
-    private readonly RssFetchService _fetcher;
-    private readonly ArticleAggregationService _aggregator;
+    private readonly ArticleService _articleService;
 
     public List<Article> Articles { get; set; } = new();
-    public int FetchedFeeds { get; set; }
-    public int FailedFeeds { get; set; }
+    public int TotalCount { get; set; }
+    public bool Cached { get; set; }
+    public DateTime? CachedAt { get; set; }
     public List<string> Errors { get; set; } = new();
     public FilterOptions Options { get; set; } = new();
 
-    public ArticlesModel(ConfigService config, RssFetchService fetcher, ArticleAggregationService aggregator)
+    public ArticlesModel(ArticleService articleService)
     {
-        _config = config;
-        _fetcher = fetcher;
-        _aggregator = aggregator;
+        _articleService = articleService;
     }
 
     public async Task OnGetAsync(string? keyword, int? limit, DateTime? from, DateTime? to)
     {
-        var urls = _config.GetFeedUrls();
-        var allArticles = new List<Article>();
-
-        foreach (var url in urls)
-        {
-            var articles = await _fetcher.FetchFeedAsync(url);
-            if (articles.Count == 0)
-            {
-                FailedFeeds++;
-                Errors.Add($"{url} - Fetch failed or empty");
-            }
-            else
-            {
-                FetchedFeeds++;
-                allArticles.AddRange(articles);
-            }
-        }
-
         Options = new FilterOptions
         {
             Keyword = keyword,
@@ -58,7 +37,11 @@ public class ArticlesModel : PageModel
             FeedUrl = null
         };
 
-        var filtered = _aggregator.FilterArticles(_aggregator.AggregateArticles(allArticles), Options);
-        Articles = filtered.ToList();
+        var result = await _articleService.GetArticlesAsync(Options);
+        
+        Articles = result.Articles.ToList();
+        TotalCount = result.TotalCount;
+        Cached = result.Cached;
+        CachedAt = result.CachedAt;
     }
 }

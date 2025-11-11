@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging;
 using myrssreader.Models;
 using myrssreader.Services;
 
@@ -14,27 +15,8 @@ public static class ArticleEndpoints
 {
     public static void MapArticleEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/articles", async (HttpContext context, ConfigService config, RssFetchService fetcher, ArticleAggregationService aggregator, IArticleCache cache) =>
+        endpoints.MapGet("/api/articles", async (HttpContext context, ArticleService articleService) =>
         {
-            var urls = config.GetFeedUrls();
-            var allArticles = new List<Article>();
-            var failedFeeds = 0;
-            var fetchedFeeds = 0;
-            var errors = new List<object>();
-            foreach (var url in urls)
-            {
-                var articles = await fetcher.FetchFeedAsync(url);
-                if (articles.Count == 0)
-                {
-                    failedFeeds++;
-                    errors.Add(new { feedUrl = url, error = "Fetch failed or empty" });
-                }
-                else
-                {
-                    fetchedFeeds++;
-                    allArticles.AddRange(articles);
-                }
-            }
             var options = new FilterOptions
             {
                 Keyword = context.Request.Query["keyword"],
@@ -43,16 +25,17 @@ public static class ArticleEndpoints
                 To = DateTime.TryParse(context.Request.Query["to"], out var to) ? to : (DateTime?)null,
                 FeedUrl = null
             };
-            var filtered = aggregator.FilterArticles(aggregator.AggregateArticles(allArticles), options);
-            var result = new
+
+            var result = await articleService.GetArticlesAsync(options);
+
+            var response = new
             {
-                articles = filtered,
-                totalCount = filtered.Count,
-                fetchedFeeds,
-                failedFeeds,
-                errors = errors.Count > 0 ? errors : null
+                articles = result.Articles,
+                totalCount = result.TotalCount,
+                cached = result.Cached,
+                cachedAt = result.CachedAt
             };
-            await context.Response.WriteAsJsonAsync(result);
+            await context.Response.WriteAsJsonAsync(response);
         })
         .RequireAuthorization();
 
@@ -65,10 +48,30 @@ public static class ArticleEndpoints
                 await context.Response.WriteAsJsonAsync(new { error = "Missing url parameter" });
                 return;
             }
-            var articles = await fetcher.FetchFeedAsync(url);
-            var failedFeeds = articles.Count == 0 ? 1 : 0;
-            var fetchedFeeds = articles.Count > 0 ? 1 : 0;
-            var errors = failedFeeds == 1 ? new[] { new { feedUrl = url, error = "Fetch failed or empty" } } : null;
+            
+            var cacheKey = $"feed_{url}";
+            const int cacheExpirationMinutes = 10;
+            
+            // キャッシュから取得
+            var (cachedArticles, cachedAt) = await cache.GetArticlesAsync(cacheKey);
+            var now = DateTime.UtcNow;
+            
+            IReadOnlyList<Article> allArticles;
+            
+            // キャッシュが有効かチェック
+            if (cachedAt.HasValue && (now - cachedAt.Value).TotalMinutes < cacheExpirationMinutes && cachedArticles.Count > 0)
+            {
+                allArticles = cachedArticles;
+            }
+            else
+            {
+                // キャッシュが無効または古い場合は新規フェッチ
+                var fetchedArticles = await fetcher.FetchFeedAsync(url);
+                allArticles = aggregator.AggregateArticles(fetchedArticles);
+                await cache.SetArticlesAsync(cacheKey, allArticles, now);
+            }
+            
+            // フィルタリングオプションの取得
             var options = new FilterOptions
             {
                 Keyword = context.Request.Query["keyword"],
@@ -77,14 +80,16 @@ public static class ArticleEndpoints
                 To = DateTime.TryParse(context.Request.Query["to"], out var to) ? to : (DateTime?)null,
                 FeedUrl = url
             };
-            var filtered = aggregator.FilterArticles(aggregator.AggregateArticles(articles), options);
+            
+            // キャッシュされた全件からフィルタリング
+            var filtered = aggregator.FilterArticles(allArticles, options);
+            
             var result = new
             {
                 articles = filtered,
                 totalCount = filtered.Count,
-                fetchedFeeds,
-                failedFeeds,
-                errors
+                cached = cachedAt.HasValue && (now - cachedAt.Value).TotalMinutes < cacheExpirationMinutes,
+                cachedAt = cachedAt
             };
             await context.Response.WriteAsJsonAsync(result);
         })

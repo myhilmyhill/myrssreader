@@ -9,6 +9,7 @@ using myrssreader.Services;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<ConfigService>();
 builder.Services.AddSingleton<ArticleAggregationService>();
+builder.Services.AddSingleton<ArticleService>();
 builder.Services.AddSingleton<IArticleCache, InMemoryArticleCache>();
 builder.Services.AddHttpClient<RssFetchService>()
     .ConfigureHttpClient(client =>
