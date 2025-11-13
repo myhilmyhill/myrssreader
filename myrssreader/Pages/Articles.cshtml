@@ -13,6 +13,13 @@
 <h1>myrssreader</h1>
 
 <ul>
+    <li>記事総数: @Model.TotalCount</li>
+    <li>ページ: @Model.CurrentPage / @Model.TotalPages</li>
+    <li>キャッシュ: @(Model.Cached ? "使用中" : "新規取得")</li>
+    @if (Model.CachedAt.HasValue)
+    {
+        <li>キャッシュ時刻: @Model.CachedAt.Value.ToString("yyyy-MM-dd HH:mm:ss")</li>
+    }
     @if (!string.IsNullOrEmpty(Model.Options.FeedUrl))
     {
         <li>フィードURL: @Model.Options.FeedUrl <a href="/Articles">(全フィード表示)</a></li>
@@ -55,35 +62,49 @@ else
     {
         <article>
             <h3><a href="@article.Link" target="_blank">@article.Title</a></h3>
-            <dl>
-                @if (!string.IsNullOrEmpty(article.Description))
-                {
-                    <dt>説明</dt>
-                    <dd>@article.Description.Trim()</dd>
-                }
+            @if (!string.IsNullOrEmpty(article.Description))
+            {
+                <p>@article.Description.Trim()</p>
+            }
 
-                <dt>公開日</dt>
-                <dd>@article.PublishedDate.ToString("yyyy-MM-dd HH:mm:ss")</dd>
-
+            <small>
+                <time>@article.PublishedDate.ToLocalTime().ToString("yyyy/MM/dd HH:mm:ss")</time>
                 @if (!string.IsNullOrEmpty(article.FeedTitle))
                 {
-                    <dt>フィードタイトル</dt>
-                    <dd>
-                        <a href="/Articles?feedUrl=@Uri.EscapeDataString(article.FeedUrl)">@article.FeedTitle</a>
-                    </dd>
+                    <a href="/Articles?feedUrl=@Uri.EscapeDataString(article.FeedUrl)">@article.FeedTitle</a>
                 }
-            </dl>
+            </small>
         </article>
     }
 }
 
-<ul>
-    <li>記事総数: @Model.TotalCount</li>
-    <li>キャッシュ: @(Model.Cached ? "使用中" : "新規取得")</li>
-    @if (Model.CachedAt.HasValue)
+@functions {
+    private string GetPageUrl(int page)
     {
-        <li>キャッシュ時刻: @Model.CachedAt.Value.ToString("yyyy-MM-dd HH:mm:ss")</li>
+        var queryParams = new List<string>();
+        
+        queryParams.Add($"page={page}");
+        
+        if (Model.Options.PageSize != 50)
+            queryParams.Add($"pageSize={Model.Options.PageSize}");
+        
+        if (!string.IsNullOrEmpty(Model.Options.Keyword))
+            queryParams.Add($"keyword={Uri.EscapeDataString(Model.Options.Keyword)}");
+        
+        if (Model.Options.Limit.HasValue)
+            queryParams.Add($"limit={Model.Options.Limit.Value}");
+        
+        if (Model.Options.From.HasValue)
+            queryParams.Add($"from={Model.Options.From.Value:yyyy-MM-dd}");
+        
+        if (Model.Options.To.HasValue)
+            queryParams.Add($"to={Model.Options.To.Value:yyyy-MM-dd}");
+        
+        if (!string.IsNullOrEmpty(Model.Options.FeedUrl))
+            queryParams.Add($"feedUrl={Uri.EscapeDataString(Model.Options.FeedUrl)}");
+        
+        return "/Articles?" + string.Join("&", queryParams);
     }
-</ul>
+}
 
 </html>

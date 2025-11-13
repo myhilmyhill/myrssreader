@@ -25,3 +25,10 @@
 **/.git/
 **/.gitignore
 **/.gitattributes
+
+# Environment and sensitive files
+**/.env
+**/.env.*
+**/appsettings.json
+**/appsettings.Development.json
+**/appsettings.Production.json

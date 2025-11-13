@@ -18,7 +18,6 @@ builder.Services.AddHttpClient<RssFetchService>()
         client.Timeout = TimeSpan.FromSeconds(30);
     });
 
-// Google OAuth Bearer認証を追加
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {

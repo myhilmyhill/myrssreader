@@ -75,11 +75,16 @@ public class ArticleService
 
         // フィルタリング
         var filtered = _aggregator.FilterArticles(allArticles, options);
+        
+        // Total countはページング前の総数を取得
+        var totalCount = options.Limit.HasValue 
+            ? filtered.Count 
+            : _aggregator.GetFilteredCount(allArticles, options);
 
         return new ArticleResult
         {
             Articles = filtered,
-            TotalCount = filtered.Count,
+            TotalCount = totalCount,
             Cached = isFromCache,
             CachedAt = cachedAt
         };
