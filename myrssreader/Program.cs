@@ -21,14 +21,17 @@ builder.Services.AddHttpClient<RssFetchService>()
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.Authority = "https://accounts.google.com";
-        options.Audience = builder.Configuration["Authentication:Google:ClientId"];
+        var jwtSecret = builder.Configuration["Authentication:Jwt:SecretKey"] ?? throw new InvalidOperationException("JWT SecretKey is not configured.");
+        var key = System.Text.Encoding.UTF8.GetBytes(jwtSecret);
+
         options.TokenValidationParameters = new TokenValidationParameters
         {
-            ValidateIssuer = true,
-            ValidIssuers = new[] { "https://accounts.google.com", "accounts.google.com" },
-            ValidateAudience = true,
-            ValidateLifetime = true
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(key),
+            ValidateIssuer = false,
+            ValidateAudience = false,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero
         };
         
         // クッキーからトークンを取得

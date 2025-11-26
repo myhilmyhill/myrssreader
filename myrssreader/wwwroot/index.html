@@ -2,68 +2,7 @@
 <html lang="ja">
 
 <meta charset="UTF-8">
-<meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>myrssreader</title>
-<link rel="icon" type="image/svg+xml" href="/icon.svg">
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 
-<script>
-    window.addEventListener('DOMContentLoaded', async () => {
-        const authToken = document.cookie.split('; ').find(row => row.startsWith('AuthToken='));
-        if (authToken) {
-            const response = await fetch('/api/auth/me');
-            if (response.ok) {
-                const data = await response.json();
-                if (data.isAuthenticated) {
-                    window.location.href = '/Articles';
-                    return;
-                }
-            }
-        }
-    });
-
-    async function loadGoogleConfig() {
-        const response = await fetch('/api/auth/config');
-        const data = await response.json();
-        
-        if (window.google && window.google.accounts) {
-            google.accounts.id.initialize({
-                client_id: data.googleClientId,
-                callback: handleCredentialResponse,
-                auto_select: true
-            });
-            
-            google.accounts.id.prompt();
-        }
-    }
-
-    window.onload = function() {
-        const checkGoogleLoaded = setInterval(() => {
-            if (window.google && window.google.accounts) {
-                clearInterval(checkGoogleLoaded);
-                loadGoogleConfig();
-            }
-        }, 100);
-    };
-
-    async function handleCredentialResponse(response) {
-        const verifyResponse = await fetch('/api/auth/google/verify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ idToken: response.credential })
-        });
-
-        if (!verifyResponse.ok) {
-            throw new Error('トークンの検証に失敗しました');
-        }
-
-        const result = await verifyResponse.json();
-        if (!result.success) {
-            throw new Error(result.error || '認証に失敗しました');
-        }
-
-        window.location.href = '/Articles';
-    }
-</script>
-</html>
+<button onclick="location.href='/api/auth/github/login'">GitHubでログイン</button>
