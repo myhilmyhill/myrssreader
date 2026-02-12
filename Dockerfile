@@ -1,11 +1,11 @@
 # https://github.com/dotnet/dotnet-docker/blob/main/samples/README.md
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:8.0 AS build
-ARG TARGETARCH
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+
 WORKDIR /source
 
 # Copy project file and restore as distinct layers
 COPY myrssreader/*.csproj myrssreader/
-RUN dotnet restore -a $TARGETARCH myrssreader/myrssreader.csproj
+RUN dotnet restore myrssreader/myrssreader.csproj
 
 # Copy source code app
 COPY myrssreader/. myrssreader/
@@ -28,7 +28,7 @@ ENTRYPOINT ["dotnet", "test", "--no-build", "--logger:trx"]
 # publish builds and publishes myrssreader
 FROM build AS publish
 WORKDIR /source/myrssreader
-RUN dotnet publish -a $TARGETARCH --no-restore -o /app
+RUN dotnet publish --no-restore -o /app
 
 # Runtime stage
 FROM mcr.microsoft.com/dotnet/aspnet:8.0
