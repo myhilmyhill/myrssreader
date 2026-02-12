@@ -19,7 +19,7 @@ public class RssFetchServiceTests
         """;
         var handler = new MockHttpMessageHandler(xml);
         var client = new HttpClient(handler);
-        var service = new RssFetchService(client);
+        var service = new RssFetchService(client, Microsoft.Extensions.Logging.Abstractions.NullLogger<RssFetchService>.Instance);
         var articles = await service.FetchFeedAsync("http://dummy");
         Assert.Single(articles);
         Assert.Equal("Test", articles[0].Title);
