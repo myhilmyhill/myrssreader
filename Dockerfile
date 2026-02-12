@@ -8,15 +8,15 @@ COPY myrssreader/*.csproj myrssreader/
 RUN dotnet restore -a $TARGETARCH myrssreader/myrssreader.csproj
 
 # Copy source code app
-COPY --link myrssreader/. myrssreader/
+COPY myrssreader/. myrssreader/
 
 
 # test-build builds the xUnit test project
 FROM build AS test-build
-COPY --link tests/*.csproj tests/
+COPY tests/*.csproj tests/
 WORKDIR /source/tests
 RUN dotnet restore
-COPY --link tests/. .
+COPY tests/. .
 RUN dotnet build --no-restore
 
 
@@ -34,6 +34,6 @@ RUN dotnet publish -a $TARGETARCH --no-restore -o /app
 FROM mcr.microsoft.com/dotnet/aspnet:8.0
 EXPOSE 8080
 WORKDIR /app
-COPY --link --from=publish /app .
+COPY --from=publish /app .
 USER $APP_UID
 ENTRYPOINT ["dotnet", "myrssreader.dll"]
